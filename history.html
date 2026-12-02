@@ -2,13 +2,16 @@
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>PyroSentinel - Historique Cartographique & Analytics</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Leaflet CSS -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <meta name="theme-color" content="#7f1d1d">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icons/icon-192.png">
     <style>
-        /* Badge compteur affiché à côté du marqueur */
         .unit-marker-icon {
             background: transparent;
             border: none;
@@ -35,36 +38,39 @@
 <body class="bg-gray-100 h-screen flex flex-col overflow-hidden">
 
     <!-- En-tête -->
-    <header class="bg-gray-900 text-white p-3 shadow-md flex justify-between items-center z-20">
+    <header class="bg-gray-900 text-white p-3 shadow-md flex flex-wrap justify-between items-center gap-2 z-30 shrink-0">
         <div class="flex items-center space-x-2">
-            <span class="text-2xl">⏳</span>
-            <h1 class="text-lg font-bold">PyroSentinel - Rembobinage & Analytics Tactiques</h1>
+            <span class="text-xl sm:text-2xl">⏳</span>
+            <h1 class="text-base sm:text-lg font-bold leading-tight">PyroSentinel - Historique & Analytics</h1>
         </div>
-        <div class="flex items-center space-x-3">
-            <button onclick="toggleTable()" id="btn-toggle-table" class="bg-gray-700 hover:bg-gray-600 px-3 py-1.5 rounded text-sm font-semibold transition">
-                📊 Afficher/Masquer le tableau
+        <div class="flex items-center flex-wrap gap-2">
+            <button onclick="toggleFilters()" id="btn-toggle-filters" class="md:hidden bg-amber-600 hover:bg-amber-700 px-3 py-1.5 rounded text-xs font-semibold transition">
+                🎛️ Filtres ▾
             </button>
-            <a href="index.html" class="bg-red-700 hover:bg-red-800 px-3 py-1.5 rounded text-sm font-semibold transition">← Temps Réel</a>
+            <button onclick="toggleTable()" id="btn-toggle-table" class="bg-gray-700 hover:bg-gray-600 px-3 py-1.5 rounded text-xs sm:text-sm font-semibold transition">
+                📊 Tableau
+            </button>
+            <a href="index.html" class="bg-red-700 hover:bg-red-800 px-3 py-1.5 rounded text-xs sm:text-sm font-semibold transition">← Temps Réel</a>
         </div>
     </header>
 
-    <!-- Barre de filtres temporels flottante -->
-    <div class="bg-white/95 backdrop-blur p-3 shadow-md flex flex-wrap gap-3 items-end z-20 border-b border-gray-200">
+    <!-- Barre de filtres temporels : toujours visible sur ordinateur (md+), superposée sur mobile -->
+    <div id="filters-panel" class="hidden md:grid fixed md:static top-[56px] left-0 right-0 bg-white/95 backdrop-blur p-3 shadow-lg md:shadow-md grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end z-20 border-b border-gray-200 shrink-0 max-h-[75vh] md:max-h-none overflow-y-auto md:overflow-visible">
         <div>
             <label class="block text-xs font-semibold text-gray-700 mb-1">ID Unité (optionnel)</label>
-            <input type="text" id="filter-unit" placeholder="Ex: BALISE-01" class="border rounded px-3 py-1 text-sm w-36">
+            <input type="text" id="filter-unit" placeholder="Ex: PU-01" class="border rounded px-3 py-1.5 text-sm w-full">
         </div>
         <div>
             <label class="block text-xs font-semibold text-gray-700 mb-1">Date spécifique</label>
-            <input type="date" id="filter-date" class="border rounded px-3 py-1 text-sm">
+            <input type="date" id="filter-date" class="border rounded px-3 py-1.5 text-sm w-full">
         </div>
         <div>
             <label class="block text-xs font-semibold text-gray-700 mb-1">Heure précise</label>
-            <input type="time" id="filter-time" class="border rounded px-3 py-1 text-sm">
+            <input type="time" id="filter-time" class="border rounded px-3 py-1.5 text-sm w-full">
         </div>
         <div>
             <label class="block text-xs font-semibold text-gray-700 mb-1">Marge / Tolérance</label>
-            <select id="filter-tolerance" class="border rounded px-2 py-1 text-sm bg-white">
+            <select id="filter-tolerance" class="border rounded px-2 py-1.5 text-sm bg-white w-full">
                 <option value="0">Exacte (±0 min)</option>
                 <option value="5_m">± 5 minutes</option>
                 <option value="15_m">± 15 minutes</option>
@@ -78,25 +84,25 @@
                 <option value="7_d">± 7 jours</option>
             </select>
         </div>
-        <button onclick="loadHistoryData()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-1 rounded text-sm font-semibold shadow transition">
+        <button onclick="loadHistoryData()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-1.5 rounded text-sm font-semibold shadow transition w-full">
             Appliquer le filtre
         </button>
-        <button onclick="resetFilters()" class="bg-gray-300 hover:bg-gray-400 text-gray-800 px-3 py-1 rounded text-sm font-semibold transition">
+        <button onclick="resetFilters()" class="bg-gray-300 hover:bg-gray-400 text-gray-800 px-3 py-1.5 rounded text-sm font-semibold transition w-full">
             Réinitialiser (Dernière heure)
         </button>
     </div>
 
     <!-- Contenu Principal -->
-    <div class="flex-1 relative flex overflow-hidden">
+    <div class="flex-1 min-h-0 relative flex overflow-hidden">
         <!-- La Carte -->
         <div id="history-map" class="absolute inset-0 z-0"></div>
 
-        <!-- Volet Latéral : Fiche de Détail d'une Balise -->
-        <div id="unit-detail-panel" class="absolute right-0 top-0 bottom-0 w-96 bg-white/95 backdrop-blur shadow-2xl z-20 flex flex-col transform translate-x-full transition-transform duration-300 border-l border-gray-300 overflow-y-auto">
+        <!-- Volet Latéral : Fiche de Détail d'une Unité -->
+        <div id="unit-detail-panel" class="fixed md:absolute right-0 top-0 bottom-0 w-full sm:w-96 bg-white/95 backdrop-blur shadow-2xl z-30 flex flex-col transform translate-x-full transition-transform duration-300 border-l border-gray-300 overflow-y-auto">
             <div class="p-4 bg-gray-900 text-white flex justify-between items-center sticky top-0 z-10 shadow">
                 <div>
                     <h2 class="font-bold text-base flex items-center gap-2">
-                        <span>📡 Fiche Balise :</span>
+                        <span>📡 Fiche Unité :</span>
                         <span id="detail-unit-title" class="text-blue-400">---</span>
                     </h2>
                     <p class="text-xs text-gray-400" id="detail-unit-subtitle">Chargement des données...</p>
@@ -117,31 +123,36 @@
 
                 <div class="grid grid-cols-2 gap-2 text-center">
                     <div class="bg-blue-50 border border-blue-100 p-2 rounded">
-                        <span class="block text-xs text-blue-600 font-medium">Monoxyde CO</span>
-                        <span id="detail-co" class="text-lg font-bold text-blue-900">-- ppm</span>
+                        <span class="block text-xs text-blue-600 font-medium">CO brut (ADC)</span>
+                        <span id="detail-co" class="text-lg font-bold text-blue-900">--</span>
                     </div>
                     <div class="bg-amber-50 border border-amber-100 p-2 rounded">
                         <span class="block text-xs text-amber-600 font-medium">Temp. Air / Sol</span>
                         <span id="detail-temp" class="text-sm font-bold text-amber-900">-- / -- °C</span>
                     </div>
                     <div class="bg-teal-50 border border-teal-100 p-2 rounded">
-                        <span class="block text-xs text-teal-600 font-medium">Humidité</span>
-                        <span id="detail-humidity" class="text-lg font-bold text-teal-900">-- %</span>
+                        <span class="block text-xs text-teal-600 font-medium">Humidité Air / Sol</span>
+                        <span id="detail-humidity" class="text-sm font-bold text-teal-900">-- / -- %</span>
                     </div>
                     <div class="bg-purple-50 border border-purple-100 p-2 rounded">
-                        <span class="block text-xs text-purple-600 font-medium">Vent</span>
-                        <span id="detail-wind" class="text-lg font-bold text-purple-900">-- km/h</span>
+                        <span class="block text-xs text-purple-600 font-medium">Vent Moy / Rafale</span>
+                        <span id="detail-wind" class="text-sm font-bold text-purple-900">-- / -- km/h</span>
                     </div>
                 </div>
 
-                <button id="btn-filter-history" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-2 px-3 rounded text-sm font-bold shadow flex items-center justify-center gap-2 transition">
-                    🔍 Isoler tout son historique sur la carte
-                </button>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <button id="btn-focus-unit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-2 px-3 rounded text-xs sm:text-sm font-bold shadow flex items-center justify-center gap-1.5 transition">
+                        Voir position
+                    </button>
+                    <button id="btn-filter-history" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-2 px-3 rounded text-xs sm:text-sm font-bold shadow flex items-center justify-center gap-1.5 transition">
+                        Isoler unité
+                    </button>
+                </div>
 
                 <hr class="border-gray-200">
 
                 <div>
-                    <h3 class="text-xs font-bold text-gray-700 uppercase mb-2">📈 Évolution CO (ppm)</h3>
+                    <h3 class="text-xs font-bold text-gray-700 uppercase mb-2">📈 Évolution CO brut</h3>
                     <div class="bg-gray-900 rounded p-2 text-center">
                         <canvas id="chart-co" width="300" height="120" class="w-full"></canvas>
                     </div>
@@ -157,23 +168,23 @@
         </div>
 
         <!-- Tableau escamotable -->
-        <div id="table-panel" class="absolute left-0 top-0 bottom-0 w-1/2 bg-white/95 backdrop-blur shadow-2xl z-10 flex flex-col transform -translate-x-full transition-transform duration-300 border-r border-gray-300">
+        <div id="table-panel" class="fixed md:absolute left-0 top-0 bottom-0 w-full md:w-1/2 bg-white/95 backdrop-blur shadow-2xl z-20 flex flex-col transform -translate-x-full transition-transform duration-300 border-r border-gray-300">
             <div class="p-4 bg-gray-800 text-white flex justify-between items-center">
                 <h2 class="font-bold text-sm">📋 Données tabulaires de la sélection</h2>
                 <button onclick="toggleTable()" class="text-gray-400 hover:text-white font-bold text-lg">&times;</button>
             </div>
-            <div class="flex-1 overflow-y-auto p-4">
+            <div class="flex-1 overflow-y-auto p-2 sm:p-4">
                 <table class="w-full text-left border-collapse">
                     <thead>
                         <tr class="bg-gray-100 text-gray-700 text-xs uppercase font-semibold">
                             <th class="p-2">Horodatage</th>
                             <th class="p-2">Unité</th>
-                            <th class="p-2">CO</th>
-                            <th class="p-2">Air</th>
+                            <th class="p-2">Batterie</th>
                             <th class="p-2">Criticité</th>
+                            <th class="p-2 text-center">Carte</th>
                         </tr>
                     </thead>
-                    <tbody id="history-table-body" class="divide-y divide-gray-200 text-sm">
+                    <tbody id="history-table-body" class="divide-y divide-gray-200 text-xs sm:text-sm">
                         <tr><td colspan="5" class="p-4 text-center text-gray-400">Aucune donnée chargée.</td></tr>
                     </tbody>
                 </table>
@@ -184,19 +195,39 @@
     <!-- Leaflet JS -->
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script>
+        const API_PORT = 8000;
+        const BACKEND_HOST = window.location.hostname || 'localhost';
+        const API_BASE = `http://${BACKEND_HOST}:${API_PORT}`;
+
         var map = L.map('history-map').setView([45.1885, 5.7245], 13);
-        
+
         L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
             maxZoom: 19,
             attribution: 'Tiles &copy; Esri'
         }).addTo(map);
 
-        let historyMarkers = [];
+        let historyMarkers = {};
         let currentLoadedData = [];
 
+        function toggleFilters() {
+            const panel = document.getElementById('filters-panel');
+            const btn = document.getElementById('btn-toggle-filters');
+            const isHidden = panel.classList.contains('hidden');
+
+            if (isHidden) {
+                panel.classList.remove('hidden');
+                panel.classList.add('grid');
+                if (btn) btn.textContent = '🎛️ Filtres ▴';
+            } else {
+                panel.classList.add('hidden');
+                panel.classList.remove('grid');
+                if (btn) btn.textContent = '🎛️ Filtres ▾';
+            }
+        }
+
         function clearMarkers() {
-            historyMarkers.forEach(marker => map.removeLayer(marker));
-            historyMarkers = [];
+            Object.values(historyMarkers).forEach(marker => map.removeLayer(marker));
+            historyMarkers = {};
         }
 
         function getMarkerColor(criticite) {
@@ -205,14 +236,47 @@
             return '#22c55e';
         }
 
-        function toggleTable() {
+        function toggleTable(forceOpen = null) {
             const panel = document.getElementById('table-panel');
-            panel.classList.toggle('-translate-x-full');
+            if (forceOpen === true) {
+                panel.classList.remove('-translate-x-full');
+            } else if (forceOpen === false) {
+                panel.classList.add('-translate-x-full');
+            } else {
+                panel.classList.toggle('-translate-x-full');
+            }
         }
 
         function closeUnitDetail() {
             document.getElementById('unit-detail-panel').classList.add('translate-x-full');
         }
+
+        window.focusUnitOnMap = function(unitId, lat = null, lon = null) {
+            let targetLat = lat;
+            let targetLon = lon;
+
+            if (targetLat === null || targetLon === null) {
+                const unitMeasures = currentLoadedData.filter(m => m.unit_id === unitId && m.lat !== null && m.lon !== null);
+                if (unitMeasures.length > 0) {
+                    unitMeasures.sort((a, b) => new Date(a.timestamp.replace(' ', 'T')) - new Date(b.timestamp.replace(' ', 'T')));
+                    const latest = unitMeasures[unitMeasures.length - 1];
+                    targetLat = latest.lat;
+                    targetLon = latest.lon;
+                }
+            }
+
+            if (targetLat === null || targetLon === null) return;
+
+            if (window.innerWidth < 768) {
+                toggleTable(false);
+            }
+
+            map.setView([targetLat, targetLon], 16, { animate: true });
+            const marker = historyMarkers[unitId];
+            if (marker) {
+                setTimeout(() => marker.openPopup(), 200);
+            }
+        };
 
         function resetFilters() {
             document.getElementById('filter-unit').value = '';
@@ -232,6 +296,13 @@
             loadHistoryData();
         };
 
+        window.showUnitDetailsFromTable = function(unitId) {
+            if (window.innerWidth < 768) {
+                toggleTable(false);
+            }
+            showUnitDetails(unitId);
+        };
+
         function showUnitDetails(unitId) {
             const unitMeasures = currentLoadedData.filter(m => m.unit_id === unitId);
             if (!unitMeasures || unitMeasures.length === 0) return;
@@ -241,23 +312,30 @@
 
             document.getElementById('detail-unit-title').textContent = unitId;
             document.getElementById('detail-unit-subtitle').textContent = `Dernier relevé : ${latest.timestamp}`;
-            
-            const battery = latest.battery_level ?? 100;
+
+            const battery = latest.batt ?? 100;
             document.getElementById('detail-battery-val').textContent = `${battery}%`;
             const batteryBar = document.getElementById('detail-battery-bar');
             batteryBar.style.width = `${battery}%`;
             batteryBar.className = battery < 20 ? 'bg-red-500 h-2.5 rounded-full' : (battery < 50 ? 'bg-yellow-500 h-2.5 rounded-full' : 'bg-green-500 h-2.5 rounded-full');
 
-            document.getElementById('detail-co').textContent = `${latest.co ?? 'N/A'} ppm`;
-            document.getElementById('detail-temp').textContent = `${latest.temperature_air ?? 'N/A'}° / ${latest.temperature_sol ?? 'N/A'}°`;
-            document.getElementById('detail-humidity').textContent = `${latest.humidite ?? 'N/A'} %`;
-            document.getElementById('detail-wind').textContent = `${latest.wind_speed ?? 'N/A'} km/h`;
+            document.getElementById('detail-co').textContent = `${latest.co_raw ?? 'N/A'}`;
+            document.getElementById('detail-temp').textContent = `${latest.t_air ?? 'N/A'}° / ${latest.t_sol ?? 'N/A'}°`;
+            document.getElementById('detail-humidity').textContent = `${latest.h_air ?? 'N/A'}% / ${latest.h_sol ?? 'N/A'}%`;
+            document.getElementById('detail-wind').textContent = `${latest.vent_moy ?? 'N/A'} / ${latest.vent_rafale ?? 'N/A'}`;
+
+            const btnFocus = document.getElementById('btn-focus-unit');
+            const hasCoords = latest.lat !== null && latest.lon !== null;
+            btnFocus.disabled = !hasCoords;
+            btnFocus.classList.toggle('opacity-50', !hasCoords);
+            btnFocus.classList.toggle('cursor-not-allowed', !hasCoords);
+            btnFocus.onclick = () => window.focusUnitOnMap(unitId, latest.lat, latest.lon);
 
             const btnFilter = document.getElementById('btn-filter-history');
             btnFilter.onclick = () => window.filterByUnit(unitId);
 
-            drawSimpleChart('chart-co', unitMeasures.map(m => m.co ?? 0), '#ef4444');
-            drawSimpleChart('chart-temp', unitMeasures.map(m => m.temperature_air ?? 0), '#f59e0b');
+            drawSimpleChart('chart-co', unitMeasures.map(m => m.co_raw ?? 0), '#ef4444');
+            drawSimpleChart('chart-temp', unitMeasures.map(m => m.t_air ?? 0), '#f59e0b');
 
             document.getElementById('unit-detail-panel').classList.remove('translate-x-full');
         }
@@ -313,15 +391,9 @@
             return 0;
         }
 
-        /**
-         * Construit un marqueur "unité" unique :
-         * - cercle coloré selon la criticité de la DERNIÈRE mesure
-         * - badge numérique indiquant le NOMBRE TOTAL de mesures de la balise
-         */
         function createUnitMarker(unitId, latestMeasure, count) {
             const color = getMarkerColor(latestMeasure.criticite);
 
-            // Icône composite : cercle + badge compteur
             const iconHtml = `
                 <div style="position: relative; width: 24px; height: 24px;">
                     <div style="
@@ -344,20 +416,22 @@
             });
 
             const popupContent = `
-                <div class="text-sm">
-                    <b>Unité :</b> 
+                <div class="text-sm leading-snug">
+                    <b>Unité :</b>
                     <span class="unit-click-btn text-blue-600 hover:text-blue-800 font-bold underline cursor-pointer" data-unit="${unitId}">
                         ${unitId}
                     </span>
                     <span class="bg-blue-100 text-blue-800 text-xs px-1.5 py-0.5 rounded ml-1">#${count} mesures</span><br>
                     <b>Dernier horodatage :</b> ${latestMeasure.timestamp}<br>
-                    <b>CO :</b> ${latestMeasure.co ?? 'N/A'} ppm<br>
-                    <b>Air :</b> ${latestMeasure.temperature_air ?? 'N/A'}°C<br>
+                    <b>CO brut :</b> ${latestMeasure.co_raw ?? 'N/A'}<br>
+                    <b>Air / Sol :</b> ${latestMeasure.t_air ?? 'N/A'}°C / ${latestMeasure.t_sol ?? 'N/A'}°C<br>
+                    <b>Humidité Air / Sol :</b> ${latestMeasure.h_air ?? 'N/A'}% / ${latestMeasure.h_sol ?? 'N/A'}%<br>
+                    <b>Batterie :</b> ${latestMeasure.batt ?? 'N/A'}%<br>
                     <b>Criticité :</b> <span style="color:${color}; font-weight:bold;">${latestMeasure.criticite}</span>
                 </div>
             `;
 
-            const marker = L.marker([latestMeasure.latitude, latestMeasure.longitude], { icon })
+            const marker = L.marker([latestMeasure.lat, latestMeasure.lon], { icon })
                 .addTo(map)
                 .bindPopup(popupContent);
 
@@ -409,7 +483,7 @@
                 }
             }
 
-            let url = `http://localhost:8000/api/measures/history?`;
+            let url = `${API_BASE}/api/measures/history?`;
             if (unit) url += `unit_id=${encodeURIComponent(unit)}&`;
             if (startDate) url += `start_date=${encodeURIComponent(startDate)}&`;
             if (endDate) url += `end_date=${encodeURIComponent(endDate)}&`;
@@ -418,7 +492,7 @@
                 let response = await fetch(url);
                 let data = await response.json();
                 currentLoadedData = data;
-                
+
                 const tbody = document.getElementById('history-table-body');
                 tbody.innerHTML = '';
                 clearMarkers();
@@ -428,7 +502,6 @@
                     return;
                 }
 
-                // 1) Remplir le tableau (toutes les mesures, comme avant)
                 data.forEach(m => {
                     let measureDate = new Date(m.timestamp.replace(' ', 'T'));
                     let diffMinutes = (now - measureDate) / (1000 * 60);
@@ -441,23 +514,39 @@
                     if (m.criticite === 'ROUGE') badgeColor = 'bg-red-100 text-red-800 font-bold';
                     else if (m.criticite === 'JAUNE') badgeColor = 'bg-yellow-100 text-yellow-800';
 
+                    const battVal = m.batt !== null && m.batt !== undefined ? Number(m.batt) : null;
+                    let battClass = 'text-gray-600';
+                    if (battVal !== null) {
+                        if (battVal < 20) battClass = 'text-red-600 font-bold';
+                        else if (battVal < 50) battClass = 'text-amber-600 font-semibold';
+                        else battClass = 'text-emerald-700 font-medium';
+                    }
+                    const battText = battVal !== null ? `${battVal}%` : 'N/A';
+
+                    const hasCoords = m.lat !== null && m.lon !== null;
+                    const focusBtnHtml = hasCoords
+                        ? `<button onclick="window.focusUnitOnMap('${m.unit_id}', ${m.lat}, ${m.lon})" title="Centrer la carte sur cette position" class="bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded text-xs font-semibold transition">Centrer</button>`
+                        : `<span class="text-gray-300 text-xs">—</span>`;
+
                     const tr = document.createElement('tr');
                     tr.innerHTML = `
                         <td class="p-2 text-xs text-gray-600">${m.timestamp}</td>
-                        <td class="p-2 font-medium text-gray-900">${m.unit_id}</td>
-                        <td class="p-2 text-gray-600">${m.co ?? 'N/A'}</td>
-                        <td class="p-2 text-gray-600">${m.temperature_air ?? 'N/A'}°C</td>
+                        <td class="p-2 font-medium">
+                            <button onclick="window.showUnitDetailsFromTable('${m.unit_id}')" class="text-blue-600 hover:text-blue-800 font-bold underline text-left">
+                                ${m.unit_id}
+                            </button>
+                        </td>
+                        <td class="p-2 ${battClass}">${battText}</td>
                         <td class="p-2"><span class="px-2 py-0.5 rounded text-xs ${badgeColor}">${m.criticite}</span></td>
+                        <td class="p-2 text-center">${focusBtnHtml}</td>
                     `;
                     tbody.appendChild(tr);
                 });
 
-                // 2) Regrouper par unité pour n'afficher QU'UN marqueur par balise
                 const groupsByUnit = {};
                 data.forEach(m => {
-                    if (m.latitude === null || m.longitude === null) return;
+                    if (m.lat === null || m.lon === null) return;
 
-                    // Même filtre temporel que le tableau (dernière heure par défaut)
                     let measureDate = new Date(m.timestamp.replace(' ', 'T'));
                     let diffMinutes = (now - measureDate) / (1000 * 60);
                     if (!unit && !dateInput && !timeInput && diffMinutes > 60) return;
@@ -468,7 +557,6 @@
 
                 Object.keys(groupsByUnit).forEach(unitId => {
                     const measures = groupsByUnit[unitId];
-                    // Tri chronologique croissant
                     measures.sort((a, b) =>
                         new Date(a.timestamp.replace(' ', 'T')) - new Date(b.timestamp.replace(' ', 'T'))
                     );
@@ -476,7 +564,7 @@
                     const count = measures.length;
 
                     const marker = createUnitMarker(unitId, latest, count);
-                    historyMarkers.push(marker);
+                    historyMarkers[unitId] = marker;
                 });
 
             } catch (e) {
@@ -484,7 +572,6 @@
             }
         }
 
-        // Prise en charge automatique de l'ID d'unité transmis dans l'URL (?unit_id=...)
         const urlParams = new URLSearchParams(window.location.search);
         const unitParam = urlParams.get('unit_id');
         if (unitParam) {
@@ -492,6 +579,15 @@
         }
 
         loadHistoryData();
+    </script>
+    <script>
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+            navigator.serviceWorker.register('./sw.js').catch((err) => {
+                console.error('Erreur Service Worker :', err);
+            });
+        });
+    }
     </script>
 </body>
 </html>
