@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pyrosentinel-v1';
+const CACHE_NAME = 'pyrosentinel-v3';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -32,12 +32,10 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
 
-  // Ne pas intercepter les requêtes vers l'API FastAPI (port 8000) ni les hôtes externes
   if (url.origin !== self.location.origin) {
     return;
   }
 
-  // Réseau d'abord pour les pages HTML afin de garder l'interface à jour, repli sur le cache si hors ligne
   if (request.mode === 'navigate' || url.pathname.endsWith('.html')) {
     event.respondWith(
       fetch(request)
@@ -51,8 +49,73 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Cache d'abord pour les autres fichiers statiques locaux (ex. manifest, icônes)
   event.respondWith(
     caches.match(request).then((cached) => cached || fetch(request))
+  );
+});
+
+self.addEventListener('push', (event) => {
+  let payload = {
+    title: '🚨 Alerte ROUGE • PyroSentinel',
+    body: 'Une balise signale une alerte critique.',
+    unitId: ''
+  };
+
+  if (event.data) {
+    try {
+      const parsed = event.data.json();
+      payload = { ...payload, ...parsed };
+    } catch {
+      payload.body = event.data.text();
+    }
+  }
+
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: './icons/icon-192.png',
+      badge: './icons/icon-192.png',
+      tag: payload.unitId ? `pyrosentinel-red-${payload.unitId}` : 'pyrosentinel-red',
+      renotify: true,
+      requireInteraction: true,
+      vibrate: [300, 150, 300],
+      data: {
+        unitId: payload.unitId,
+        url: payload.unitId ? `./index.html?unit_id=${encodeURIComponent(payload.unitId)}` : './index.html'
+      },
+      actions: [
+        { action: 'open-map', title: '📍 Voir sur la carte' },
+        { action: 'dismiss', title: 'Ignorer' }
+      ]
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+
+  if (event.action === 'dismiss') {
+    return;
+  }
+
+  const unitId = (event.notification.data && event.notification.data.unitId) || '';
+  const targetUrl =
+    (event.notification.data && event.notification.data.url) ||
+    (unitId ? `./index.html?unit_id=${encodeURIComponent(unitId)}` : './index.html');
+
+  event.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if (client.url.includes('index.html') && 'focus' in client) {
+          if (unitId) {
+            client.postMessage({ type: 'FOCUS_UNIT', unitId });
+          }
+          return client.focus();
+        }
+      }
+      if (clients.openWindow) {
+        return clients.openWindow(targetUrl);
+      }
+    })
   );
 });

@@ -197,8 +197,8 @@
     <script>
         const API_PORT = 8000;
         const BACKEND_HOST = window.location.hostname || 'localhost';
-        const API_BASE = `http://${BACKEND_HOST}:${API_PORT}`;
-
+        const API_BASE = "https://equipped-combat-acm-mustang.trycloudflare.com";
+        
         var map = L.map('history-map').setView([45.1885, 5.7245], 13);
 
         L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
@@ -320,7 +320,8 @@
             batteryBar.className = battery < 20 ? 'bg-red-500 h-2.5 rounded-full' : (battery < 50 ? 'bg-yellow-500 h-2.5 rounded-full' : 'bg-green-500 h-2.5 rounded-full');
 
             document.getElementById('detail-co').textContent = `${latest.co_raw ?? 'N/A'}`;
-            document.getElementById('detail-temp').textContent = `${latest.t_air ?? 'N/A'}° / ${latest.t_sol ?? 'N/A'}°`;
+            const solProfTxt = latest.t_sol_prof != null ? ` (prof: ${latest.t_sol_prof}°)` : '';
+            document.getElementById('detail-temp').textContent = `${latest.t_air ?? 'N/A'}° / ${latest.t_sol ?? 'N/A'}°${solProfTxt}`;
             document.getElementById('detail-humidity').textContent = `${latest.h_air ?? 'N/A'}% / ${latest.h_sol ?? 'N/A'}%`;
             document.getElementById('detail-wind').textContent = `${latest.vent_moy ?? 'N/A'} / ${latest.vent_rafale ?? 'N/A'}`;
 
@@ -424,7 +425,7 @@
                     <span class="bg-blue-100 text-blue-800 text-xs px-1.5 py-0.5 rounded ml-1">#${count} mesures</span><br>
                     <b>Dernier horodatage :</b> ${latestMeasure.timestamp}<br>
                     <b>CO brut :</b> ${latestMeasure.co_raw ?? 'N/A'}<br>
-                    <b>Air / Sol :</b> ${latestMeasure.t_air ?? 'N/A'}°C / ${latestMeasure.t_sol ?? 'N/A'}°C<br>
+                    <b>Air / Sol :</b> ${latestMeasure.t_air ?? 'N/A'}°C / ${latestMeasure.t_sol ?? 'N/A'}°C${latestMeasure.t_sol_prof != null ? ` (prof: ${latestMeasure.t_sol_prof}°C)` : ''}<br>
                     <b>Humidité Air / Sol :</b> ${latestMeasure.h_air ?? 'N/A'}% / ${latestMeasure.h_sol ?? 'N/A'}%<br>
                     <b>Batterie :</b> ${latestMeasure.batt ?? 'N/A'}%<br>
                     <b>Criticité :</b> <span style="color:${color}; font-weight:bold;">${latestMeasure.criticite}</span>
