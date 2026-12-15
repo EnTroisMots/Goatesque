@@ -1,0 +1,147 @@
+# PyroSentinel : guide de fonctionnement (partie carte et capteurs)
+
+Comment lancer, utiliser et dépanner la partie carte de PyroSentinel.
+Le détail de ce qui a été fait et pourquoi est dans [RECAP_RIADIL.md](RECAP_RIADIL.md).
+
+## 1. Vue d'ensemble
+
+```
+                      Mode A : USB (plan B, fonctionne)
+Carte B-U585 ──USB/COM──> passerelle_usb.py (PC) ──HTTP──> serveur ──> PyroMap
+
+                      Mode B : Wi-Fi (shield, en cours)
+Carte B-U585 ──SPI──> shield ST67 ──Wi-Fi──> partage de connexion ──> serveur ──> PyroMap
+```
+
+| Élément | Rôle | Où |
+|---|---|---|
+| `PyroSentinel_Demo` | lit le capteur, envoie une trame JSON toutes les 5 s par USB | `firmware/PyroSentinel_Demo` |
+| `PyroSentinel_WiFi` | pilote le shield Wi-Fi (console de test ST) | `firmware/PyroSentinel_WiFi` |
+| `ST67_Pont` | outil de mise à jour du module Wi-Fi | `firmware/ST67_Pont` |
+| `passerelle_usb.py` | USB → serveur | `outils/` |
+| `essais_trames.py` | 4 trames de test contre le serveur | `outils/` |
+| Serveur + PyroMap | reçoit, stocke, affiche | racine du dépôt (`main.py`, `index.html`) |
+
+## 2. Matériel et logiciels
+
+- Carte **B-U585I-IOT02A**, câble USB sur le connecteur **ST-LINK**.
+- Shield **X-NUCLEO-67W61M1** sur le connecteur Arduino (mode B), cavaliers JP1 et JP2 en place.
+- **STM32CubeIDE** et **STM32CubeMX**, avec les packs **X-CUBE-ST67W61 1.3.0** et **X-CUBE-FREERTOS** (mode B).
+- **Python 3** et **Tera Term** (ou tout terminal série).
+
+## 3. Lancer le serveur et PyroMap
+
+Dans le dossier du dépôt (PowerShell) :
+
+```powershell
+python -m venv .venv
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass   # si l'activation est bloquée
+.venv\Scripts\activate
+pip install -r requirements.txt requests pyserial
+uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+```
+
+Dans un 2e terminal (même activation) : `python -m http.server 5500`
+
+| Vérification | Attendu |
+|---|---|
+| `http://localhost:8000/api/health` | `{"status":"ok", ...}` |
+| `http://localhost:5500/index.html` | carte PyroMap, badge « Connecté (Temps Réel) » |
+
+## 4. Mode A : démo USB
+
+### Ouvrir et flasher
+1. CubeIDE → *File → Import → Existing Projects into Workspace* → `firmware/PyroSentinel_Demo`.
+2. Ouvrir le `.ioc` → *Generate Code* (recrée les pilotes), puis Build et **Run**.
+
+### Lancer la passerelle
+```powershell
+.venv\Scripts\python.exe outils\passerelle_usb.py --lister          # repérer le port STLink (ex. COM3)
+.venv\Scripts\python.exe outils\passerelle_usb.py --port COM3
+```
+Options : `--url http://<serveur>/api/measures`, `--cle <X-Unit-Key>`.
+
+### Ce qu'on doit voir
+```
+carte : PyroSentinel demo HTS221 - demarrage
+trame : seq=… t_air=34.6 h_air=38 t_sol=None … err=29
+-> 201 success criticité=VERT
+```
+- `err = 29` : seuls les capteurs de l'air répondent, les autres sont absents, donc à `null`.
+- Le point **PU-01** apparaît sur PyroMap (ISEN Toulon).
+- Le HTS221 lit ~10 °C de trop : il est chauffé par la carte. C'est normal en démo.
+
+### Tester le serveur
+```powershell
+.venv\Scripts\python.exe outils\essais_trames.py --url http://localhost:8000
+```
+Attendu : 4 cas CONFORMES (201, 422, doublon ignoré, null conservés), plus une fiche `resultats_trames_*.md`.
+
+## 5. Mode B : Wi-Fi avec le shield
+
+### Flasher
+Import `firmware/PyroSentinel_WiFi` → ouvrir le `.ioc` → *Generate Code* → Build → **Run**.
+
+### Console (Tera Term)
+| Réglage | Valeur |
+|---|---|
+| Port / vitesse | COM3, **921600**, 8N1 |
+| Réception / Émission | **LF** / **CR** |
+| Écho local | **désactivé** |
+
+Appuyer sur RESET : la console affiche « Host info », « ST67W6X info » (**SDK Version 2.0.106**), puis `ready`.
+
+### Commandes utiles
+| Commande | Effet |
+|---|---|
+| `help` | liste des commandes |
+| `info` | versions carte et module |
+| `wifi_scan` | réseaux visibles (2,4 GHz) |
+| `wifi_sta_connect <SSID> <mot_de_passe>` | connexion |
+| `wifi_sta_state` / `net_sta_ip` | état, adresse IP |
+| `ping 8.8.8.8` | test Internet |
+| `wifi_sta_disconnect` | déconnexion |
+
+### Partage de connexion iPhone
+- Nom **sans emoji ni espace** : Réglages → Général → Informations → Nom.
+- **« Optimiser la compatibilité »** activé : 2,4 GHz, la seule bande du module.
+- Garder l'écran *Partage de connexion* ouvert pendant la connexion.
+- Ne jamais écrire le mot de passe dans le code versionné.
+
+Résultat validé le 15/12 : connexion OK, IP `172.20.10.10`, ping 4/4.
+
+## 6. Mettre à jour un module Wi-Fi (seulement si nécessaire)
+
+**Quand :** blocage après « Host info », et le débogueur montre `spi_header_validate()` avec `magic = 0x5501` (21761). Le module a un logiciel trop ancien. **Le module actuel est déjà à jour.**
+
+1. Flasher `firmware/ST67_Pont` (la carte devient un pont PC ↔ module).
+2. Dans les deux fichiers de config des outils ST, mettre `speed_uart_boot = 2000000` (voir RECAP, étape 3).
+3. Dans `…\X-CUBE-ST67W61\1.3.0\Projects\ST67W6X_Scripts\Binaries`, appuyer sur RESET, puis lancer la lecture, puis la mise à jour (commandes dans RECAP, étape 3).
+4. Attendu : `[All Success]`. Reflasher ensuite `PyroSentinel_WiFi`.
+
+Ne pas débrancher la carte ni appuyer sur RESET pendant l'écriture.
+
+## 7. Dépannage
+
+| Symptôme | Cause probable | Solution |
+|---|---|---|
+| `Activate.ps1 … exécution de scripts désactivée` | sécurité PowerShell | `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` |
+| `can't open file … passerelle_usb.py` | mauvais dossier | `cd` dans le dossier du dépôt |
+| `port COMx indisponible` / `FileNotFoundError` | mauvais numéro de port | `--lister`, prendre le port **STLink** |
+| Port refusé / accès refusé | port ouvert ailleurs (Tera Term, CubeIDE) | fermer l'autre programme |
+| Rien n'arrive dans la passerelle | carte en pause dans le débogueur | Terminate dans CubeIDE, puis RESET |
+| `!! … IGNORÉE … doublon` | `seq` déjà vu par le serveur | redémarrer avec RNG activé (seq aléatoire) ou vider la base |
+| `err=31`, `t_air=null` | HTS221 muet | vérifier I2C2 sur PH4/PH5 |
+| Texte en escalier / lettres doublées | réglages Tera Term | Réception LF, Émission CR, écho local décoché |
+| Build : `'USER_BUTTON_Pin' undeclared` | étiquette de broche | PC13 : label `USER_BUTTON` (majuscules) |
+| Console vide après « Host info » | `MX_SPI1_Init()` non appelée, ou module pas à jour | vérifier `main.c`, sinon section 6 |
+| `WLAN_FW_SCAN_NO_BSSID_AND_CHANNEL` | réseau introuvable | nom exact, 2,4 GHz, pas d'emoji, écran iPhone ouvert |
+| `Wi-Fi connect timeouted` | réseau en 5 GHz ou mot de passe faux | « Optimiser la compatibilité », vérifier le mot de passe |
+| Outil ST : `SHAKEHAND FAIL` | vitesse de poignée de main | `speed_uart_boot = 2000000`, RESET avant la commande |
+
+## 8. Points ouverts
+
+- Envoi des trames par Wi-Fi (`POST /api/measures`) : à intégrer dans le firmware (Lyne).
+- Serveur joignable depuis le Wi-Fi : PC sur le même réseau (port 8000 ouvert) ou serveur en ligne.
+- Côté serveur (Dimitri) : capteur en panne affiché VERT (null = 0), `X-Unit-Key` non vérifiée.
+- Ordre des bits de `err` à confirmer avec la trame V2 (§5.1).

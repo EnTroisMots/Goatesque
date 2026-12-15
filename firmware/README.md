@@ -1,6 +1,6 @@
 # Firmware capteurs PyroSentinel (partie Riadil)
 
-> Résumé complet, étape par étape : [RECAP_RIADIL.md](RECAP_RIADIL.md)
+> Résumé complet, étape par étape : [RECAP_RIADIL.md](RECAP_RIADIL.md) · Mode d'emploi et dépannage : [GUIDE_FONCTIONNEMENT.md](GUIDE_FONCTIONNEMENT.md)
 
 Branche `riadil/capteurs`. Lecture des capteurs + trame JSON + outils de test,
 alignés sur la trame v1 du serveur (`main.py` v1.2.1 de ce dépôt).
@@ -20,7 +20,8 @@ firmware/
 ├── PyroSentinel_Demo/   projet STM32CubeIDE prêt à flasher (B-U585I-IOT02A)
 ├── PyroSentinel_WiFi/   projet CubeIDE : shield X-NUCLEO-67W61M1 (pilote ST, console CLI)
 ├── ST67_Pont/           projet CubeIDE : pont UART pour mettre à jour le module Wi-Fi
-└── RECAP_RIADIL.md      récapitulatif étape par étape (capteurs + Wi-Fi)
+├── RECAP_RIADIL.md      récapitulatif étape par étape (capteurs + Wi-Fi)
+└── GUIDE_FONCTIONNEMENT.md  mode d'emploi et dépannage
 outils/
 ├── passerelle_usb.py    carte en USB -> POST /api/measures (plan B si pas de Wi-Fi)
 ├── essais_trames.py     4 trames de test + fiche de résultats
