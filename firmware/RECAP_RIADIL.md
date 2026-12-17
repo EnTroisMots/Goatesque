@@ -1,4 +1,4 @@
-# PyroSentinel : récapitulatif du travail de Riadil (9 au 15/12/2026)
+# PyroSentinel : récapitulatif du travail de Riadil (9 au 17/12/2026)
 
 Partie électronique et capteurs. Carte : **B-U585I-IOT02A** (STM32U585) + shield **X-NUCLEO-67W61M1** (module Wi-Fi ST67W611M1).
 
@@ -13,7 +13,8 @@ Partie électronique et capteurs. Carte : **B-U585I-IOT02A** (STM32U585) + shiel
 | Shield Wi-Fi porté sur notre carte | ✅ |
 | Module Wi-Fi mis à jour (ancien lot) en **2.0.106** | ✅ |
 | Scan Wi-Fi, connexion, adresse IP, ping Internet | ✅ |
-| Envoi des trames par Wi-Fi (HTTP POST) | ⏳ à faire |
+| Envoi des trames par Wi-Fi (HTTP POST) | ✅ 17/12 : 201 toutes les 5 s, mesure visible sur PyroMap |
+| Essais du serveur v1.3.0 (46 cas) | ✅ 45/46, fiche de résultats |
 
 ---
 
@@ -108,6 +109,35 @@ Conditions pour le partage de connexion iPhone :
 
 ---
 
+## Partie 3 : envoi des mesures par Wi-Fi (16 et 17/12)
+
+### Essais du serveur v1.3.0 (16/12)
+`outils/essais_serveur.py` envoie 46 requêtes au serveur de Dimitri (champs obligatoires, `mode`, `seq`, `X-Unit-Key`, doublons, historique…).
+Résultat : **45/46** (`outils/resultats_serveur_20261216_1143.md`). Seul écart : un capteur en panne (`null`) est classé VERT.
+
+### Envoi automatique depuis la carte (17/12)
+Ajouts au projet `PyroSentinel_WiFi` :
+
+| Fichier | Rôle |
+|---|---|
+| `Appli/App/pyro_wifi.c/.h` | tâche FreeRTOS « pyro » : connexion Wi-Fi, lecture des capteurs, trame JSON, `POST /api/measures`, LED verte (201) ou rouge |
+| `Appli/App/pyro_config_exemple.h` | modèle de réglages (réseau, IP du serveur, clé, période) à copier en `pyro_config.h` |
+| `Core/Src` et `Core/Inc` | copies de `capteurs/` et `demo/` (HTS221 + trame) |
+| `main_app.c` | 2 lignes dans les zones USER CODE : `#include "pyro_wifi.h"` et `pyro_wifi_start();` |
+| `.ioc` | I2C2 (PH4/PH5, HTS221) et RNG (`seq` de départ aléatoire) activés |
+
+`pyro_config.h` contient le mot de passe Wi-Fi : il est dans `.gitignore` et **ne doit jamais être versionné**.
+
+Validation (protocole `PROTOCOLE_TESTS_WIFI.md`) :
+- Tera Term : `[pyro] seq=… -> HTTP 201 success VERT` toutes les 5 s ;
+- serveur : `172.20.10.10 - "POST /api/measures" 201 Created` ;
+- `GET /api/measures/latest` : PU-01, même `seq`, heure de réception à la seconde près ;
+- PyroMap (temps réel) : point vert sur l'ISEN Toulon.
+
+Pour que PyroMap affiche les mesures en local, il a fallu remplacer l'adresse trycloudflare écrite en dur par `localhost:8000` et vider le cache du navigateur (service worker). Modification **locale seulement**, signalée à Dimitri (CU-D1).
+
+---
+
 ## Pour reprendre (équipe)
 
 - **Ouvrir un projet** : CubeIDE → Import → Existing Projects → `firmware/<projet>` → ouvrir le `.ioc` → *Generate Code* (recrée `Drivers/` et `Middlewares/`, non versionnés). Il faut les packs X-CUBE-ST67W61 1.3.0 et X-CUBE-FREERTOS installés.
@@ -117,7 +147,8 @@ Conditions pour le partage de connexion iPhone :
 
 ## Reste à faire
 
-1. Connexion Wi-Fi automatique au démarrage (SSID/mot de passe en configuration, pas en dur dans le dépôt).
-2. Envoi de la trame JSON en `POST /api/measures` via le client HTTP du pilote ST.
-3. Serveur joignable depuis le Wi-Fi : PC sur le même réseau (port 8000 ouvert dans le pare-feu) ou serveur en ligne.
-4. Signalés à Dimitri : `null` traité comme 0 (capteur en panne affiché VERT), `X-Unit-Key` non vérifiée, doublons après redémarrage.
+1. `X-Unit-Key` : appeler `POST /api/units/boot` au démarrage et renseigner la clé (CU-L4).
+2. Modes SONDE / BALISE et bouton (CU-L2 à CU-L4, Lyne) : la tâche envoie aujourd'hui toujours le même mode.
+3. Voyant : rouge aujourd'hui si le serveur ne répond pas, « éteint » demandé par CU-L5 (à trancher avec Lyne).
+4. Fusion de `riadil/capteurs` dans `main` (CU-R2), puis rejouer CU-R1 sur le serveur de main.
+5. Signalés à Dimitri : `null` traité comme 0 (capteur en panne affiché VERT), `X-Unit-Key` non vérifiée, doublons après redémarrage.

@@ -18,17 +18,22 @@ firmware/
 │   └── main_extrait.c   ce qu'il faut mettre dans les zones USER CODE de main.c
 ├── tests/               25 tests sur PC (décodage, CRC, arrondis, null)
 ├── PyroSentinel_Demo/   projet STM32CubeIDE prêt à flasher (B-U585I-IOT02A)
-├── PyroSentinel_WiFi/   projet CubeIDE : shield X-NUCLEO-67W61M1 (pilote ST, console CLI)
+├── PyroSentinel_WiFi/   projet CubeIDE : shield X-NUCLEO-67W61M1, envoi des trames en Wi-Fi (Appli/App/pyro_wifi.c)
 ├── ST67_Pont/           projet CubeIDE : pont UART pour mettre à jour le module Wi-Fi
 ├── RECAP_RIADIL.md      récapitulatif étape par étape (capteurs + Wi-Fi)
-└── GUIDE_FONCTIONNEMENT.md  mode d'emploi et dépannage
+├── GUIDE_FONCTIONNEMENT.md  mode d'emploi et dépannage
+└── PROTOCOLE_TESTS_WIFI.md  protocole de démonstration Wi-Fi (T1 à T10)
 outils/
 ├── passerelle_usb.py    carte en USB -> POST /api/measures (plan B si pas de Wi-Fi)
 ├── essais_trames.py     4 trames de test + fiche de résultats
-└── resultats_trames_20261209_1000.md
+├── resultats_trames_20261209_1000.md
+├── essais_serveur.py    46 essais de l'API du serveur v1.3.0
+└── resultats_serveur_20261216_1143.md
 ```
 
-`PyroSentinel_Demo/Core` contient une **copie** des fichiers de `capteurs/` et `demo/`.
+`PyroSentinel_WiFi` : copier `Appli/App/pyro_config_exemple.h` en `pyro_config.h` (réseau, mot de passe, IP du serveur) avant le build. Ce fichier n'est jamais versionné.
+
+`PyroSentinel_Demo/Core` et `PyroSentinel_WiFi/Core` contiennent une **copie** des fichiers de `capteurs/` et `demo/`.
 La référence est `capteurs/` : en cas de modification, recopier dans `Core/`.
 
 ## Ouvrir le projet CubeIDE

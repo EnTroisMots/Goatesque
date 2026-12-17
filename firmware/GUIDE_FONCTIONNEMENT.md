@@ -9,17 +9,18 @@ Le détail de ce qui a été fait et pourquoi est dans [RECAP_RIADIL.md](RECAP_R
                       Mode A : USB (plan B, fonctionne)
 Carte B-U585 ──USB/COM──> passerelle_usb.py (PC) ──HTTP──> serveur ──> PyroMap
 
-                      Mode B : Wi-Fi (shield, en cours)
+                      Mode B : Wi-Fi (shield, fonctionne depuis le 17/12)
 Carte B-U585 ──SPI──> shield ST67 ──Wi-Fi──> partage de connexion ──> serveur ──> PyroMap
 ```
 
 | Élément | Rôle | Où |
 |---|---|---|
 | `PyroSentinel_Demo` | lit le capteur, envoie une trame JSON toutes les 5 s par USB | `firmware/PyroSentinel_Demo` |
-| `PyroSentinel_WiFi` | pilote le shield Wi-Fi (console de test ST) | `firmware/PyroSentinel_WiFi` |
+| `PyroSentinel_WiFi` | lit le capteur et envoie la trame en Wi-Fi toutes les 5 s (+ console de test ST) | `firmware/PyroSentinel_WiFi` |
 | `ST67_Pont` | outil de mise à jour du module Wi-Fi | `firmware/ST67_Pont` |
 | `passerelle_usb.py` | USB → serveur | `outils/` |
 | `essais_trames.py` | 4 trames de test contre le serveur | `outils/` |
+| `essais_serveur.py` | 46 essais de l'API du serveur v1.3.0 | `outils/` |
 | Serveur + PyroMap | reçoit, stocke, affiche | racine du dépôt (`main.py`, `index.html`) |
 
 ## 2. Matériel et logiciels
@@ -79,8 +80,26 @@ Attendu : 4 cas CONFORMES (201, 422, doublon ignoré, null conservés), plus une
 
 ## 5. Mode B : Wi-Fi avec le shield
 
+### Préparer les réglages (une seule fois)
+1. Copier `Appli/App/pyro_config_exemple.h` en `Appli/App/pyro_config.h` (sans ce fichier, le build échoue).
+2. Remplir le nom du réseau, le mot de passe, l'**IP du PC** qui fait tourner le serveur (`ipconfig` → Adresse IPv4 de la carte Wi-Fi, ex. `172.20.10.4`) et la période.
+3. `pyro_config.h` n'est **jamais** versionné (`.gitignore`).
+
+Sur le PC : être connecté au **même** partage de connexion, lancer uvicorn avec `--host 0.0.0.0`, et autoriser le port 8000 dans le pare-feu Windows (règle entrante TCP 8000, tous profils).
+
 ### Flasher
 Import `firmware/PyroSentinel_WiFi` → ouvrir le `.ioc` → *Generate Code* → Build → **Run**.
+
+### Envoi automatique
+Après RESET, sans rien taper, la console affiche :
+```
+[pyro] connexion au Wi-Fi "<nom>"...
+[pyro] Wi-Fi OK, adresse IP obtenue
+[pyro] envoi Wi-Fi vers http://<IP>:8000/api/measures toutes les 5000 ms
+[pyro] seq=… -> HTTP 201 success VERT
+```
+LED verte à chaque 201, rouge sinon. Le terminal uvicorn affiche `<IP de la carte> - "POST /api/measures HTTP/1.1" 201 Created`.
+Le déroulé complet de la démo est dans [PROTOCOLE_TESTS_WIFI.md](PROTOCOLE_TESTS_WIFI.md).
 
 ### Console (Tera Term)
 | Réglage | Valeur |
@@ -108,7 +127,7 @@ Appuyer sur RESET : la console affiche « Host info », « ST67W6X info » (**SD
 - Garder l'écran *Partage de connexion* ouvert pendant la connexion.
 - Ne jamais écrire le mot de passe dans le code versionné.
 
-Résultat validé le 15/12 : connexion OK, IP `172.20.10.10`, ping 4/4.
+Résultat validé le 15/12 : connexion OK, IP `172.20.10.10`, ping 4/4. Le 17/12 : envoi HTTP 201 toutes les 5 s.
 
 ## 6. Mettre à jour un module Wi-Fi (seulement si nécessaire)
 
@@ -138,10 +157,14 @@ Ne pas débrancher la carte ni appuyer sur RESET pendant l'écriture.
 | `WLAN_FW_SCAN_NO_BSSID_AND_CHANNEL` | réseau introuvable | nom exact, 2,4 GHz, pas d'emoji, écran iPhone ouvert |
 | `Wi-Fi connect timeouted` | réseau en 5 GHz ou mot de passe faux | « Optimiser la compatibilité », vérifier le mot de passe |
 | Outil ST : `SHAKEHAND FAIL` | vitesse de poignée de main | `speed_uart_boot = 2000000`, RESET avant la commande |
+| Build : `pyro_config.h: No such file` | réglages non créés | copier `pyro_config_exemple.h` en `pyro_config.h` |
+| `[pyro] … echec reseau (-2)` | serveur arrêté, mauvaise IP ou pare-feu | relancer uvicorn (`--host 0.0.0.0`), vérifier `PYRO_SERVER_IP`, règle pare-feu port 8000 |
+| `ERR_CONNECTION_REFUSED` sur `<IP>:8000` | uvicorn lancé sans `--host 0.0.0.0`, ou arrêté | relancer ; garder **deux** terminaux (uvicorn + http.server) |
+| PyroMap vide, carte sur Grenoble, console F12 : `trycloudflare … ERR_NAME_NOT_RESOLVED` | front qui lit un ancien tunnel en dur, page en cache (service worker) | adresse locale dans `index.html`/`history.html` (CU-D1), F12 → Application → Storage → *Clear site data*, ou fenêtre privée |
 
 ## 8. Points ouverts
 
-- Envoi des trames par Wi-Fi (`POST /api/measures`) : à intégrer dans le firmware (Lyne).
-- Serveur joignable depuis le Wi-Fi : PC sur le même réseau (port 8000 ouvert) ou serveur en ligne.
+- Wi-Fi : `X-Unit-Key` (via `/api/units/boot`), modes SONDE / BALISE et bouton à ajouter (Lyne, CU-L2 à CU-L4).
+- Front : adresse du serveur en dur (trycloudflare) et carte centrée sur Grenoble (Dimitri, CU-D1).
 - Côté serveur (Dimitri) : capteur en panne affiché VERT (null = 0), `X-Unit-Key` non vérifiée.
 - Ordre des bits de `err` à confirmer avec la trame V2 (§5.1).

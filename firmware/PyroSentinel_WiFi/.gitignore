@@ -5,3 +5,4 @@ Drivers/
 Middlewares/
 *.launch
 .settings/language.settings.xml
+Appli/App/pyro_config.h

@@ -54,7 +54,7 @@
 #endif /* LOW_POWER_MODE */
 
 /* USER CODE BEGIN Includes */
-
+#include "pyro_wifi.h"   /* PyroSentinel : envoi des trames par Wi-Fi */
 /* USER CODE END Includes */
 
 /* Global variables ----------------------------------------------------------*/
@@ -323,7 +323,8 @@ void main_app(void)
   LogInfo("MQTT init is done\n");
 
   /* USER CODE BEGIN main_app_3 */
-
+  /* PyroSentinel : demarre la tache mesure + envoi HTTP par Wi-Fi */
+  pyro_wifi_start();
   /* USER CODE END main_app_3 */
 
   /* Register the callback to be called when the FOTA process is completed */
