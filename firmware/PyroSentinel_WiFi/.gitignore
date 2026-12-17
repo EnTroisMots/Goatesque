@@ -1,0 +1,8 @@
+# Regenere par CubeMX (Generate Code) ou par le build
+Debug/
+Release/
+Drivers/
+Middlewares/
+*.launch
+.settings/language.settings.xml
+Appli/App/pyro_config.h
