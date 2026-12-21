@@ -197,7 +197,7 @@
     <script>
         const API_PORT = 8000;
         const BACKEND_HOST = window.location.hostname || 'localhost';
-        const API_BASE = "https://equipped-combat-acm-mustang.trycloudflare.com";
+        const API_BASE = window.PYROSENTINEL_CONFIG.API_BASE;
         
         var map = L.map('history-map').setView([45.1885, 5.7245], 13);
 

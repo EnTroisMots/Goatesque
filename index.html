@@ -196,9 +196,9 @@
     <script>
         const API_PORT = 8000;
         const BACKEND_HOST = window.location.hostname || 'localhost';
-        const API_BASE = "https://equipped-combat-acm-mustang.trycloudflare.com";
+        const API_BASE = window.PYROSENTINEL_CONFIG.API_BASE;
         const WS_PROTOCOL = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-        const WS_URL = "wss://equipped-combat-acm-mustang.trycloudflare.com/ws/alerts";
+        const WS_URL = window.PYROSENTINEL_CONFIG.WS_URL;
         const LIVE_MAX_AGE_MS = 60 * 60 * 1000; // 1 heure
         const ONBOARDING_SEEN_KEY = 'pyrosentinel_onboarding_seen_v1';
         const NOTIFIED_ALERTS_KEY = 'pyrosentinel_notified_red_alerts_v1';
