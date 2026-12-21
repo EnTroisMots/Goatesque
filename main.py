@@ -1,12 +1,14 @@
 import re
 import sqlite3
 import datetime
+import os
 from typing import List, Optional
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException, Header, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
+from fastapi.staticfiles import StaticFiles
 
 # ------------------------------------------------------------------------------
 # 1. INITIALISATION DE L'APPLICATION ET DE LA BASE DE DONNÉES
@@ -598,3 +600,9 @@ def get_measures_history(
     rows = [dict(row) for row in cursor.fetchall()]
     conn.close()
     return rows
+
+if os.path.isdir("icons"):
+    app.mount("/icons", StaticFiles(directory="icons"), name="icons")
+
+# Sert index.html, history.html, config.js, manifest.json, sw.js à la racine
+app.mount("/", StaticFiles(directory=".", html=True), name="frontend")
