@@ -542,7 +542,7 @@
 
             const title = `🚨 ALERTE ROUGE • ${measure.unit_id}`;
             const modeLabel = measure.mode ? `Mode ${measure.mode}` : 'Balise active';
-            const heureLabel = measure.timestamp ? ` à ${measure.timestamp.split(' ')[1] || measure.timestamp}` : '';
+            const heureLabel = measure.timestamp ? ` à ${formatServerTimeLocal(measure.timestamp)}` : '';
 
             const body = [
                 `${modeLabel}${heureLabel}`,
@@ -587,17 +587,43 @@
         }
 
         function parseServerTimestampMs(timestampStr) {
-        if (!timestampStr) return NaN;
-        const trimmed = String(timestampStr).trim();
-        const hasTz = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(trimmed);
-        const iso = trimmed.includes("T") ? trimmed : trimmed.replace(" ", "T");
-        return new Date(hasTz ? iso : `${iso}Z`).getTime();
+            if (!timestampStr) return NaN;
+            const trimmed = String(timestampStr).trim();
+            const hasTz = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(trimmed);
+            const iso = trimmed.includes("T") ? trimmed : trimmed.replace(" ", "T");
+            return new Date(hasTz ? iso : `${iso}Z`).getTime();
+        }
+
+        function formatServerTimestampLocal(timestampStr, options = {}) {
+            const ms = parseServerTimestampMs(timestampStr);
+            if (Number.isNaN(ms)) return timestampStr || "—";
+
+            return new Intl.DateTimeFormat(undefined, {
+                year: "numeric",
+                month: "2-digit",
+                day: "2-digit",
+                hour: "2-digit",
+                minute: "2-digit",
+                second: "2-digit",
+                ...options
+            }).format(new Date(ms));
+        }
+
+        function formatServerTimeLocal(timestampStr) {
+            const ms = parseServerTimestampMs(timestampStr);
+            if (Number.isNaN(ms)) return "";
+
+            return new Intl.DateTimeFormat(undefined, {
+                hour: "2-digit",
+                minute: "2-digit",
+                second: "2-digit"
+            }).format(new Date(ms));
         }
 
         function isWithinLiveWindow(timestampStr) {
-        const ms = parseServerTimestampMs(timestampStr);
-        if (Number.isNaN(ms)) return false;
-        return (Date.now() - ms) <= LIVE_MAX_AGE_MS;
+            const ms = parseServerTimestampMs(timestampStr);
+            if (Number.isNaN(ms)) return false;
+            return (Date.now() - ms) <= LIVE_MAX_AGE_MS;
         }
 
         function removeUnitFromLive(unitId) {
@@ -668,7 +694,7 @@
 
             document.getElementById('detail-unit-title').textContent = unitId;
             const retardTxt = m.retard ? ` (retard: ${m.retard}s)` : '';
-            document.getElementById('detail-unit-subtitle').textContent = `${m.mode} · Relevé : ${m.timestamp}${retardTxt}`;
+            document.getElementById('detail-unit-subtitle').textContent = `${m.mode} · Relevé : ${formatServerTimestampLocal(m.timestamp)}${retardTxt}`;
 
             const errs = decodeSensorErrors(m.err);
             const errBanner = document.getElementById('detail-err-banner');
@@ -797,7 +823,7 @@
                     <b>Vent :</b> ${measure.vent_moy ?? 'N/A'} km/h (raf. ${measure.vent_rafale ?? 'N/A'})<br>
                     <b>Batterie :</b> ${measure.batt ?? 'N/A'}%<br>
                     ${errs.length ? `<b class="text-red-600">Défaut :</b> ${errs.join(', ')}<br>` : ''}
-                    <span class="text-xs text-gray-500">${measure.timestamp}</span>
+                    <span class="text-xs text-gray-500">${formatServerTimestampLocal(measure.timestamp)}</span>
                 </div>
             `;
 
@@ -854,7 +880,7 @@
             card.innerHTML = `
                 <div class="flex justify-between font-bold text-red-800 text-xs sm:text-sm">
                     <span>⚠️ ${measure.unit_id} (${measure.mode})</span>
-                    <span>${measure.timestamp.split(' ')[1] || ''}</span>
+                    <span>${formatServerTimeLocal(measure.timestamp)}</span>
                 </div>
                 <div class="text-xs text-red-700">
                     CO brut: <b>${measure.co_raw ?? 'N/A'}</b> | Air: <b>${measure.t_air ?? 'N/A'}°C</b> | Sol: <b>${measure.t_sol ?? 'N/A'}°C</b>

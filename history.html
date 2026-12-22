@@ -210,6 +210,34 @@
         let historyMarkers = {};
         let currentLoadedData = [];
 
+        function parseServerTimestampMs(timestampStr) {
+            if (!timestampStr) return NaN;
+            const trimmed = String(timestampStr).trim();
+            const hasTz = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(trimmed);
+            const iso = trimmed.includes("T") ? trimmed : trimmed.replace(" ", "T");
+            return new Date(hasTz ? iso : `${iso}Z`).getTime();
+        }
+
+        function formatServerTimestampLocal(timestampStr, options = {}) {
+            const ms = parseServerTimestampMs(timestampStr);
+            if (Number.isNaN(ms)) return timestampStr || "—";
+
+            return new Intl.DateTimeFormat(undefined, {
+                year: "numeric",
+                month: "2-digit",
+                day: "2-digit",
+                hour: "2-digit",
+                minute: "2-digit",
+                second: "2-digit",
+                ...options
+            }).format(new Date(ms));
+        }
+
+        function formatUtcDateTime(d) {
+            const pad = (n) => String(n).padStart(2, '0');
+            return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`;
+        }
+
         function toggleFilters() {
             const panel = document.getElementById('filters-panel');
             const btn = document.getElementById('btn-toggle-filters');
@@ -259,7 +287,7 @@
             if (targetLat === null || targetLon === null) {
                 const unitMeasures = currentLoadedData.filter(m => m.unit_id === unitId && m.lat !== null && m.lon !== null);
                 if (unitMeasures.length > 0) {
-                    unitMeasures.sort((a, b) => new Date(a.timestamp.replace(' ', 'T')) - new Date(b.timestamp.replace(' ', 'T')));
+                    unitMeasures.sort((a, b) => parseServerTimestampMs(a.timestamp) - parseServerTimestampMs(b.timestamp));
                     const latest = unitMeasures[unitMeasures.length - 1];
                     targetLat = latest.lat;
                     targetLon = latest.lon;
@@ -308,11 +336,11 @@
             const unitMeasures = currentLoadedData.filter(m => m.unit_id === unitId);
             if (!unitMeasures || unitMeasures.length === 0) return;
 
-            unitMeasures.sort((a, b) => new Date(a.timestamp.replace(' ', 'T')) - new Date(b.timestamp.replace(' ', 'T')));
+            unitMeasures.sort((a, b) => parseServerTimestampMs(a.timestamp) - parseServerTimestampMs(b.timestamp));
             const latest = unitMeasures[unitMeasures.length - 1];
 
             document.getElementById('detail-unit-title').textContent = unitId;
-            document.getElementById('detail-unit-subtitle').textContent = `Dernier relevé : ${latest.timestamp}`;
+            document.getElementById('detail-unit-subtitle').textContent = `Dernier relevé : ${formatServerTimestampLocal(latest.timestamp)}`;
 
             const battery = latest.batt ?? 100;
             document.getElementById('detail-battery-val').textContent = `${battery}%`;
@@ -376,11 +404,6 @@
             ctx.stroke();
         }
 
-        function formatLocalDateTime(d) {
-            const pad = (n) => String(n).padStart(2, '0');
-            return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-        }
-
         function getToleranceInMs(toleranceVal) {
             if (toleranceVal === '0') return 0;
             const parts = toleranceVal.split('_');
@@ -424,7 +447,7 @@
                         ${unitId}
                     </span>
                     <span class="bg-blue-100 text-blue-800 text-xs px-1.5 py-0.5 rounded ml-1">#${count} mesures</span><br>
-                    <b>Dernier horodatage :</b> ${latestMeasure.timestamp}<br>
+                    <b>Dernier horodatage :</b> ${formatServerTimestampLocal(latestMeasure.timestamp)}<br>
                     <b>CO brut :</b> ${latestMeasure.co_raw ?? 'N/A'}<br>
                     <b>Air / Sol :</b> ${latestMeasure.t_air ?? 'N/A'}°C / ${latestMeasure.t_sol ?? 'N/A'}°C${latestMeasure.t_sol_prof != null ? ` (prof: ${latestMeasure.t_sol_prof}°C)` : ''}<br>
                     <b>Humidité Air / Sol :</b> ${latestMeasure.h_air ?? 'N/A'}% / ${latestMeasure.h_sol ?? 'N/A'}%<br>
@@ -463,25 +486,25 @@
 
             if (!unit && !dateInput && !timeInput) {
                 let pastHour = new Date(now.getTime() - 60 * 60 * 1000);
-                startDate = formatLocalDateTime(pastHour);
+                startDate = formatUtcDateTime(pastHour);
             } else if (dateInput && !timeInput) {
                 let baseStart = new Date(`${dateInput}T00:00:00`);
                 let baseEnd = new Date(`${dateInput}T23:59:59`);
                 let toleranceMs = getToleranceInMs(toleranceVal);
 
-                startDate = formatLocalDateTime(new Date(baseStart.getTime() - toleranceMs));
-                endDate = formatLocalDateTime(new Date(baseEnd.getTime() + toleranceMs));
+                startDate = formatUtcDateTime(new Date(baseStart.getTime() - toleranceMs));
+                endDate = formatUtcDateTime(new Date(baseEnd.getTime() + toleranceMs));
             } else if (timeInput) {
                 let dateStr = dateInput || `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
                 let targetDateTime = new Date(`${dateStr}T${timeInput}:00`);
                 let toleranceMs = getToleranceInMs(toleranceVal);
 
                 if (toleranceMs === 0) {
-                    startDate = formatLocalDateTime(targetDateTime);
-                    endDate = formatLocalDateTime(new Date(targetDateTime.getTime() + 59 * 1000));
+                    startDate = formatUtcDateTime(targetDateTime);
+                    endDate = formatUtcDateTime(new Date(targetDateTime.getTime() + 59 * 1000));
                 } else {
-                    startDate = formatLocalDateTime(new Date(targetDateTime.getTime() - toleranceMs));
-                    endDate = formatLocalDateTime(new Date(targetDateTime.getTime() + toleranceMs));
+                    startDate = formatUtcDateTime(new Date(targetDateTime.getTime() - toleranceMs));
+                    endDate = formatUtcDateTime(new Date(targetDateTime.getTime() + toleranceMs));
                 }
             }
 
@@ -505,8 +528,8 @@
                 }
 
                 data.forEach(m => {
-                    let measureDate = new Date(m.timestamp.replace(' ', 'T'));
-                    let diffMinutes = (now - measureDate) / (1000 * 60);
+                    let measureMs = parseServerTimestampMs(m.timestamp);
+                    let diffMinutes = (now.getTime() - measureMs) / (1000 * 60);
 
                     if (!unit && !dateInput && !timeInput && diffMinutes > 60) {
                         return;
@@ -532,7 +555,7 @@
 
                     const tr = document.createElement('tr');
                     tr.innerHTML = `
-                        <td class="p-2 text-xs text-gray-600">${m.timestamp}</td>
+                        <td class="p-2 text-xs text-gray-600">${formatServerTimestampLocal(m.timestamp)}</td>
                         <td class="p-2 font-medium">
                             <button onclick="window.showUnitDetailsFromTable('${m.unit_id}')" class="text-blue-600 hover:text-blue-800 font-bold underline text-left">
                                 ${m.unit_id}
@@ -549,8 +572,8 @@
                 data.forEach(m => {
                     if (m.lat === null || m.lon === null) return;
 
-                    let measureDate = new Date(m.timestamp.replace(' ', 'T'));
-                    let diffMinutes = (now - measureDate) / (1000 * 60);
+                    let measureMs = parseServerTimestampMs(m.timestamp);
+                    let diffMinutes = (now.getTime() - measureMs) / (1000 * 60);
                     if (!unit && !dateInput && !timeInput && diffMinutes > 60) return;
 
                     if (!groupsByUnit[m.unit_id]) groupsByUnit[m.unit_id] = [];
@@ -559,9 +582,7 @@
 
                 Object.keys(groupsByUnit).forEach(unitId => {
                     const measures = groupsByUnit[unitId];
-                    measures.sort((a, b) =>
-                        new Date(a.timestamp.replace(' ', 'T')) - new Date(b.timestamp.replace(' ', 'T'))
-                    );
+                    measures.sort((a, b) => parseServerTimestampMs(a.timestamp) - parseServerTimestampMs(b.timestamp));
                     const latest = measures[measures.length - 1];
                     const count = measures.length;
 
