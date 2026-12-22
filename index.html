@@ -586,11 +586,18 @@
             });
         }
 
+        function parseServerTimestampMs(timestampStr) {
+        if (!timestampStr) return NaN;
+        const trimmed = String(timestampStr).trim();
+        const hasTz = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(trimmed);
+        const iso = trimmed.includes("T") ? trimmed : trimmed.replace(" ", "T");
+        return new Date(hasTz ? iso : `${iso}Z`).getTime();
+        }
+
         function isWithinLiveWindow(timestampStr) {
-            if (!timestampStr) return false;
-            const parsed = new Date(timestampStr.replace(' ', 'T'));
-            if (Number.isNaN(parsed.getTime())) return false;
-            return (Date.now() - parsed.getTime()) <= LIVE_MAX_AGE_MS;
+        const ms = parseServerTimestampMs(timestampStr);
+        if (Number.isNaN(ms)) return false;
+        return (Date.now() - ms) <= LIVE_MAX_AGE_MS;
         }
 
         function removeUnitFromLive(unitId) {
