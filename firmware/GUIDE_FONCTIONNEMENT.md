@@ -129,6 +129,36 @@ Appuyer sur RESET : la console affiche « Host info », « ST67W6X info » (**SD
 
 Résultat validé le 15/12 : connexion OK, IP `172.20.10.10`, ping 4/4. Le 17/12 : envoi HTTP 201 toutes les 5 s.
 
+## 5 bis. Mise en service par Bluetooth (BLE)
+
+Depuis le 23/12, la carte **n'envoie rien au démarrage** : elle se rend visible en Bluetooth sous le nom `PYRO-PU-01` et attend d'être activée par le téléphone. La commande `ACTIVER` lance le mode BALISE (mesure et envoi Wi-Fi périodique, section 5).
+
+| Élément | UUID | Rôle |
+|---|---|---|
+| Service « PyroSentinel » | `FF00` | |
+| Statut | `FF01` | lecture + notification : la carte répond au téléphone |
+| Commande | `FF02` | écriture : le téléphone envoie une commande texte |
+
+| Commande (écrite dans FF02, en UTF-8) | Effet | Réponse sur FF01 |
+|---|---|---|
+| `ACTIVER` | lance le mode BALISE | `OK ACTIVE (BALISE, 5 s)` |
+| `ETAT` | | `ETAT actif=… admin=… periode=…s http=…` |
+| `MESURE` | mesure et envoi immédiats (unité activée) | `OK MESURE` |
+| `ADMIN <code>` | mode admin (code `PYRO_ADMIN_CODE` de `pyro_config.h`) | `OK ADMIN` / `ERR CODE` |
+| `PERIODE=<s>` | période d'envoi, 5 à 3600 s (**admin**) | `OK PERIODE … s` / `ERR ADMIN REQUIS` |
+| `FIN` | quitte le mode admin (aussi à la déconnexion) | `OK FIN ADMIN` |
+
+**Tester avec nRF Connect** (iPhone ou Android) :
+1. Build + Run ; Tera Term affiche `[ble] visible sous le nom "PYRO-PU-01"…`.
+2. Scanner → `PYRO-PU-01` → *Connect* → service `FF00`.
+3. S'abonner à `FF01` (flèches vers le bas) : réception de `PRET PYRO-PU-01 actif=0`.
+4. Écrire dans `FF02` (flèche vers le haut, format UTF-8) : `ETAT`, `ADMIN 1234`, `PERIODE=60`, `ACTIVER`, `MESURE`.
+
+Les commandes reçues et les réponses apparaissent aussi dans Tera Term (`[ble] <- …`, `[ble] -> …`).
+Dans la console, les commandes `ble_*` restent disponibles pour les essais manuels (les données de `ble_send_notif` s'écrivent en hexadécimal).
+
+Limites actuelles : réglages non enregistrés en flash (perdus au reset), code admin en clair (pas encore d'appairage sécurisé), UUID 16 bits de prototype. Le PC qui fait tourner le serveur doit être sur le **même réseau** que la carte.
+
 ## 6. Mettre à jour un module Wi-Fi (seulement si nécessaire)
 
 **Quand :** blocage après « Host info », et le débogueur montre `spi_header_validate()` avec `magic = 0x5501` (21761). Le module a un logiciel trop ancien. **Le module actuel est déjà à jour.**
@@ -158,6 +188,8 @@ Ne pas débrancher la carte ni appuyer sur RESET pendant l'écriture.
 | `Wi-Fi connect timeouted` | réseau en 5 GHz ou mot de passe faux | « Optimiser la compatibilité », vérifier le mot de passe |
 | Outil ST : `SHAKEHAND FAIL` | vitesse de poignée de main | `speed_uart_boot = 2000000`, RESET avant la commande |
 | Build : `pyro_config.h: No such file` | réglages non créés | copier `pyro_config_exemple.h` en `pyro_config.h` |
+| Console : `ble_device_name: command not found` | commande absente du niveau de console compilé (`SHELL_CMD_LEVEL 0`) | le nom est donné par le code (`PYRO_BLE_NOM`) |
+| La carte n'envoie rien au démarrage | normal depuis le 23/12 : attente de la commande BLE `ACTIVER` | voir section 5 bis |
 | `[pyro] … echec reseau (-2)` | serveur arrêté, mauvaise IP ou pare-feu | relancer uvicorn (`--host 0.0.0.0`), vérifier `PYRO_SERVER_IP`, règle pare-feu port 8000 |
 | `ERR_CONNECTION_REFUSED` sur `<IP>:8000` | uvicorn lancé sans `--host 0.0.0.0`, ou arrêté | relancer ; garder **deux** terminaux (uvicorn + http.server) |
 | PyroMap vide, carte sur Grenoble, console F12 : `trycloudflare … ERR_NAME_NOT_RESOLVED` | front qui lit un ancien tunnel en dur, page en cache (service worker) | adresse locale dans `index.html`/`history.html` (CU-D1), F12 → Application → Storage → *Clear site data*, ou fenêtre privée |
