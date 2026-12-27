@@ -25,6 +25,7 @@
 
 #define PYRO_TASK_STACK   4096U       /* octets */
 #define PYRO_TASK_PRIO    20
+#define PYRO_FW_VERSION   "pyro-wifi-0.2"   /* version envoyée au serveur */
 #define LED_ALLUMEE       GPIO_PIN_RESET   /* LED de la B-U585 : actives à l'état bas */
 #define LED_ETEINTE       GPIO_PIN_SET
 
@@ -90,7 +91,7 @@ static void extraire(const char *src, const char *cle, char *dst, size_t taille)
 }
 
 /* Envoie la trame en POST /api/measures. Renvoie le code HTTP, ou < 0 si erreur réseau. */
-static int http_post(const char *json, int len, char *statut, char *criticite)
+static int http_post(const char *chemin, const char *json, int len, char *statut, char *criticite)
 {
   static char req[700];
   static char rep[600];
@@ -113,14 +114,14 @@ static int http_post(const char *json, int len, char *statut, char *criticite)
   }
 
   int n = snprintf(req, sizeof req,
-                   "POST /api/measures HTTP/1.1\r\n"
+          	  	   "POST %s HTTP/1.1\r\n"
                    "Host: %s:%d\r\n"
                    "Content-Type: application/json\r\n"
-                   "X-Fw: pyro-wifi-0.1\r\n"
+		  	  	   "X-Fw: " PYRO_FW_VERSION "\r\n"
                    "%s%s%s"
                    "Content-Length: %d\r\n"
                    "Connection: close\r\n\r\n%s",
-                   PYRO_SERVER_IP, PYRO_SERVER_PORT,
+                   chemin, PYRO_SERVER_IP, PYRO_SERVER_PORT,
                    (PYRO_UNIT_KEY[0] != '\0') ? "X-Unit-Key: " : "",
                    PYRO_UNIT_KEY,
                    (PYRO_UNIT_KEY[0] != '\0') ? "\r\n" : "",
@@ -148,6 +149,28 @@ static int http_post(const char *json, int len, char *statut, char *criticite)
   extraire(rep, "criticite", criticite, 12);
   return code;
 }
+
+/* Enregistre la carte auprès du serveur : version du firmware + clé (X-Unit-Key).
+   Renvoie 1 si le serveur a accepté (HTTP 200), sinon 0. */
+static int envoyer_boot(void)
+{
+  static char corps[160];
+  char statut[24], criticite[12];
+  int n = snprintf(corps, sizeof corps,
+                   "{\"v\":1,\"unit_id\":\"%s\",\"fw\":\"%s\",\"lat\":%s,\"lon\":%s}",
+                   TRAME_UNIT_ID, PYRO_FW_VERSION, TRAME_LAT, TRAME_LON);
+  if (n <= 0 || n >= (int)sizeof corps) return 0;
+
+  int code = http_post("/api/units/boot", corps, n, statut, criticite);
+  if (code == 200)
+  {
+    LogInfo("[pyro] boot -> HTTP %d %s (version %s)\n", code, statut, PYRO_FW_VERSION);
+    return 1;
+  }
+  LogError("[pyro] boot -> echec (%d), nouvel essai au prochain cycle\n", code);
+  return 0;
+}
+
 
 static void pyro_task(void *arg)
 {
@@ -181,12 +204,20 @@ static void pyro_task(void *arg)
       continue;
     }
 
+    /* Une seule fois par démarrage : se présenter au serveur avec la clé */
+   static int boot_fait = 0;
+   if (!boot_fait)
+    {
+      boot_fait = envoyer_boot();
+      if (!boot_fait) { vTaskDelay(pdMS_TO_TICKS(5000)); continue; }
+    }
+
     capteurs_lire_tout(&m);
     int n = trame_formater(trame, sizeof trame, seq, &m);
     if (n > 0)
     {
       if (trame[n - 1] == '\n') { trame[--n] = '\0'; }
-      int code = http_post(trame, n, statut, criticite);
+      int code = http_post("/api/measures", trame, n, statut, criticite);
       if (code > 0)
       {
         LogInfo("[pyro] seq=%lu -> HTTP %d %s %s\n", (unsigned long)seq, code, statut, criticite);
