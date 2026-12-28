@@ -221,24 +221,17 @@ def evaluer_criticite(
     t_sol: Optional[float],
     t_sol_prof: Optional[float] = None
 ) -> str:
-    """
-    Évalue le niveau de criticité (VERT, JAUNE, ROUGE) côté serveur.
-    Prend en compte les deux sondes de sol (DS18B20 surface et Thermocouple K profond).
-    """
-    co_val = co_raw if co_raw is not None else 0.0
-    air_val = t_air if t_air is not None else 0.0
-    sol_val = t_sol if t_sol is not None else 0.0
-    sol_prof_val = t_sol_prof if t_sol_prof is not None else 0.0
+    if all(v is None for v in (co_raw, t_air, t_sol, t_sol_prof)):
+        return "CAPTEUR_EN_PANNE"
 
-    # Seuils ROUGE (ex: Thermocouple K profond montant plus haut lors d'un feu couvant)
-    if co_val >= 1500 or air_val >= 55.0 or sol_val >= 70.0 or sol_prof_val >= 120.0:
+    if (co_raw is not None and co_raw >= 1500) or (t_air is not None and t_air >= 55.0) or (t_sol is not None and t_sol >= 70.0) or (t_sol_prof is not None and t_sol_prof >= 120.0):
         return "ROUGE"
 
-    # Seuils JAUNE
-    if co_val >= 800 or air_val >= 40.0 or sol_val >= 50.0 or sol_prof_val >= 75.0:
+    if (co_raw is not None and co_raw >= 800) or (t_air is not None and t_air >= 40.0) or (t_sol is not None and t_sol >= 50.0) or (t_sol_prof is not None and t_sol_prof >= 75.0):
         return "JAUNE"
 
     return "VERT"
+
 
 
 # ------------------------------------------------------------------------------
