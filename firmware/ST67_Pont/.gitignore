@@ -1,0 +1,6 @@
+# Regenere par CubeMX (Generate Code) ou par le build
+Debug/
+Release/
+Drivers/
+*.launch
+.settings/language.settings.xml

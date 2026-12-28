@@ -1,0 +1,6 @@
+# Fichiers régénérés : build et pilotes HAL (Generate Code dans CubeMX les recrée)
+Debug/
+Release/
+Drivers/
+*.launch
+.settings/language.settings.xml
