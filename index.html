@@ -670,12 +670,43 @@
             return '#22c55e';
         }
 
+        function getSensorFaultSeverity(measure) {
+            // Capteurs importants (triangle demandé : température, humidité, vent)
+            const missingCritical =
+                measure.t_air == null ||
+                measure.h_air == null ||
+                measure.t_sol == null ||
+                measure.h_sol == null ||
+                measure.vent_moy == null;
+
+            // Bitmask err : 1=t_sol, 2=h_sol, 4=air(DHT22), 16=anémomètre
+            const err = measure.err || 0;
+            const errCritical = (err & (1 | 2 | 4 | 16)) !== 0;
+
+            if (missingCritical || errCritical) {
+                return 'CRITICAL'; // petit triangle rouge
+            }
+
+            // Capteurs secondaires (CO, temp. sol profonde, ou autre bit err)
+            const missingSecondary =
+                measure.co_raw == null ||
+                measure.t_sol_prof == null ||
+                err !== 0;
+
+            if (missingSecondary) {
+                return 'SECONDARY'; // petit triangle orange
+            }
+
+            return 'NONE';
+        }
+
         function createUnitDivIcon(measure) {
-            const isFault = measure.criticite === 'CAPTEUR_EN_PANNE';
+            const isTotalFault = measure.criticite === 'CAPTEUR_EN_PANNE';
             const isRed = measure.criticite === 'ROUGE';
             const color = getMarkerColor(measure.criticite);
 
-            if (isFault) {
+            // Cas 1 : tous les capteurs sont HS -> grand triangle orange
+            if (isTotalFault) {
                 return L.divIcon({
                     className: 'unit-marker-icon',
                     html: `
@@ -692,16 +723,36 @@
                 });
             }
 
+            // Cas 2 : rond normal + éventuel petit triangle en haut à droite
             const size = isRed ? 24 : 18;
             const borderColor = isRed ? '#7f1d1d' : '#000000';
+            const faultLevel = getSensorFaultSeverity(measure);
+
+            let badgeHtml = '';
+            if (faultLevel !== 'NONE') {
+                const triFill = faultLevel === 'CRITICAL' ? '#dc2626' : '#f97316';
+                const triStroke = faultLevel === 'CRITICAL' ? '#7f1d1d' : '#7c2d12';
+                badgeHtml = `
+                    <div style="position: absolute; top: -8px; right: -8px; width: 14px; height: 13px; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.5));">
+                        <svg viewBox="0 0 32 28" width="14" height="13" aria-label="Capteur manquant">
+                            <polygon points="16,2 30,26 2,26" fill="${triFill}" stroke="${triStroke}" stroke-width="2.5" stroke-linejoin="round" />
+                            <text x="16" y="22" text-anchor="middle" fill="#ffffff" font-size="16" font-weight="bold" font-family="sans-serif">!</text>
+                        </svg>
+                    </div>
+                `;
+            }
+
             return L.divIcon({
                 className: 'unit-marker-icon',
                 html: `
-                    <div style="
-                        width: ${size}px; height: ${size}px; border-radius: 50%;
-                        background: ${color}; border: 2px solid ${borderColor};
-                        opacity: 0.92; box-shadow: 0 1px 3px rgba(0,0,0,0.35);
-                    "></div>
+                    <div style="position: relative; width: ${size}px; height: ${size}px;">
+                        <div style="
+                            width: ${size}px; height: ${size}px; border-radius: 50%;
+                            background: ${color}; border: 2px solid ${borderColor};
+                            opacity: 0.92; box-shadow: 0 1px 3px rgba(0,0,0,0.35);
+                        "></div>
+                        ${badgeHtml}
+                    </div>
                 `,
                 iconSize: [size, size],
                 iconAnchor: [size / 2, size / 2],
