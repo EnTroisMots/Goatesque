@@ -18,7 +18,7 @@ firmware/
 │   └── main_extrait.c   ce qu'il faut mettre dans les zones USER CODE de main.c
 ├── tests/               25 tests sur PC (décodage, CRC, arrondis, null)
 ├── PyroSentinel_Demo/   projet STM32CubeIDE prêt à flasher (B-U585I-IOT02A)
-├── PyroSentinel_WiFi/   projet CubeIDE : shield X-NUCLEO-67W61M1, envoi des trames en Wi-Fi (Appli/App/pyro_wifi.c)
+├── PyroSentinel_WiFi/   projet CubeIDE : shield X-NUCLEO-67W61M1, mise en service BLE (Appli/App/pyro_ble.c) et envoi des trames en Wi-Fi (pyro_wifi.c)
 ├── ST67_Pont/           projet CubeIDE : pont UART pour mettre à jour le module Wi-Fi
 ├── RECAP_RIADIL.md      récapitulatif étape par étape (capteurs + Wi-Fi)
 ├── GUIDE_FONCTIONNEMENT.md  mode d'emploi et dépannage

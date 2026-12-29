@@ -20,4 +20,9 @@
 /* Une trame toutes les PYRO_PERIOD_MS millisecondes */
 #define PYRO_PERIOD_MS       5000U
 
+/* Bluetooth (mise en service) : nom visible sur le téléphone et code du mode admin.
+   Le code admin pourra être imprimé sur le QR code de l'unité. */
+#define PYRO_BLE_NOM         "PYRO-PU-01"
+#define PYRO_ADMIN_CODE      "1234"
+
 #endif /* PYRO_CONFIG_H */

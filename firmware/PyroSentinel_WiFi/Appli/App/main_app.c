@@ -55,6 +55,7 @@
 
 /* USER CODE BEGIN Includes */
 #include "pyro_wifi.h"   /* PyroSentinel : envoi des trames par Wi-Fi */
+#include "pyro_ble.h"    /* PyroSentinel : mise en service par Bluetooth */
 /* USER CODE END Includes */
 
 /* Global variables ----------------------------------------------------------*/
@@ -323,8 +324,9 @@ void main_app(void)
   LogInfo("MQTT init is done\n");
 
   /* USER CODE BEGIN main_app_3 */
-  /* PyroSentinel : demarre la tache mesure + envoi HTTP par Wi-Fi */
-  pyro_wifi_start();
+  /* PyroSentinel : Bluetooth de mise en service. La tache mesure + envoi Wi-Fi
+     (pyro_wifi_start) est lancee par la commande BLE "ACTIVER". */
+  pyro_ble_start(a_APP_AvailableData, sizeof(a_APP_AvailableData));
   /* USER CODE END main_app_3 */
 
   /* Register the callback to be called when the FOTA process is completed */
@@ -579,6 +581,7 @@ static void APP_mqtt_cb(W6X_event_id_t event_id, void *event_args)
 static void APP_ble_cb(W6X_event_id_t event_id, void *event_args)
 {
   /* USER CODE BEGIN APP_ble_cb_1 */
+  pyro_ble_evenement(event_id, event_args);   /* PyroSentinel : commandes BLE */
 
   /* USER CODE END APP_ble_cb_1 */
   uint8_t service_index = 0;

@@ -1,4 +1,4 @@
-# PyroSentinel : récapitulatif du travail de Riadil (9 au 17/12/2026)
+# PyroSentinel : récapitulatif du travail de Riadil (9 au 23/12/2026)
 
 Partie électronique et capteurs. Carte : **B-U585I-IOT02A** (STM32U585) + shield **X-NUCLEO-67W61M1** (module Wi-Fi ST67W611M1).
 
@@ -15,6 +15,7 @@ Partie électronique et capteurs. Carte : **B-U585I-IOT02A** (STM32U585) + shiel
 | Scan Wi-Fi, connexion, adresse IP, ping Internet | ✅ |
 | Envoi des trames par Wi-Fi (HTTP POST) | ✅ 17/12 : 201 toutes les 5 s, mesure visible sur PyroMap |
 | Essais du serveur v1.3.0 (46 cas) | ✅ 45/46, fiche de résultats |
+| Mise en service par Bluetooth (activation, admin, réglages) | ✅ 23/12 : ACTIVER depuis nRF Connect → Wi-Fi → HTTP 201 |
 
 ---
 
@@ -138,6 +139,29 @@ Pour que PyroMap affiche les mesures en local, il a fallu remplacer l'adresse tr
 
 ---
 
+## Partie 4 : mise en service par Bluetooth (23/12)
+
+Nouvelle répartition : Riadil prend le Bluetooth. Scénario retenu : le pompier scanne le QR code de l'unité, le téléphone s'y connecte en BLE pour **l'activer, la paramétrer et passer en mode admin** ; les mesures partent ensuite en Wi-Fi. (La FRS V1.8, EF-06, prévoyait l'envoi de la première mesure en BLE : à mettre à jour avec Lyne.)
+
+### Étape 1 : essais à la main (console + nRF Connect)
+- Le module ST67 fait aussi le BLE : rien à ajouter (pilote déjà présent dans `PyroSentinel_WiFi`, commandes `ble_*` dans la console).
+- `ble_init 2` → `ble_adv` → connexion depuis l'iPhone (nRF Connect).
+- Service `FF00`, caractéristiques `FF01` (lecture/notification) et `FF02` (écriture) créés à la main.
+- Carte → téléphone : `PU-01_OK` reçu ; téléphone → carte : `ACTIVER` reçu (7 octets).
+
+### Étape 2 : code `pyro_ble.c`
+- Au démarrage : service PyroSentinel créé, nom `PYRO-PU-01`, annonce BLE.
+- Le pilote ST appelle `pyro_ble_evenement()` : l'événement est copié dans une **file FreeRTOS**, traité par la tâche `pyro_ble` (rien de long dans le rappel du pilote).
+- Commandes : `ACTIVER`, `ETAT`, `MESURE`, `ADMIN <code>`, `PERIODE=<s>` (admin), `FIN`. Réponses en notification sur `FF01`.
+- `pyro_wifi` : lancée par `ACTIVER` (plus au démarrage), une seule fois ; période réglable ; `MESURE` réveille la tâche (`xTaskNotifyGive` / `ulTaskNotifyTake`) ; dernier code HTTP gardé pour `ETAT`.
+- `main_app.c` : 3 lignes en zones USER CODE (`#include "pyro_ble.h"`, `pyro_ble_start(...)`, `pyro_ble_evenement(...)` dans `APP_ble_cb`).
+
+### Validation (23/12)
+`ADMIN 1234` → `PERIODE=60` → `ACTIVER` (`OK ACTIVE (BALISE, 60 s)`) → Wi-Fi « Malcom » → `MESURE` (envoi immédiat) → **HTTP 201 success VERT**.
+Piège rencontré : le PC du serveur était sur la box (192.168.1.x) et la carte sur le partage iPhone (172.20.10.x) → erreur `-2` jusqu'à ce que les deux soient sur le même réseau.
+
+---
+
 ## Pour reprendre (équipe)
 
 - **Ouvrir un projet** : CubeIDE → Import → Existing Projects → `firmware/<projet>` → ouvrir le `.ioc` → *Generate Code* (recrée `Drivers/` et `Middlewares/`, non versionnés). Il faut les packs X-CUBE-ST67W61 1.3.0 et X-CUBE-FREERTOS installés.
@@ -147,6 +171,7 @@ Pour que PyroMap affiche les mesures en local, il a fallu remplacer l'adresse tr
 
 ## Reste à faire
 
+1. BLE : enregistrer les réglages en flash, commande `SERVEUR=<ip>`, appairage sécurisé, UUID 128 bits ; côté PyroMap, Web Bluetooth (HTTPS, Chrome Android/PC, pas Safari iPhone) (Dimitri).
 1. `X-Unit-Key` : appeler `POST /api/units/boot` au démarrage et renseigner la clé (CU-L4).
 2. Modes SONDE / BALISE et bouton (CU-L2 à CU-L4, Lyne) : la tâche envoie aujourd'hui toujours le même mode.
 3. Voyant : rouge aujourd'hui si le serveur ne répond pas, « éteint » demandé par CU-L5 (à trancher avec Lyne).

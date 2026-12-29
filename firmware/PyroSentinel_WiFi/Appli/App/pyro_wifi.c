@@ -7,6 +7,9 @@
  *   3. fabrique la trame JSON (trame_formater, même format que la démo USB) ;
  *   4. l'envoie en POST /api/measures au serveur (socket TCP du module ST67) ;
  *   5. affiche la réponse dans la console et allume la LED verte (OK) ou rouge.
+ *
+ * Depuis le 23/12 : lancée par la commande BLE « ACTIVER » (pyro_ble.c) ;
+ * période réglable et mesure immédiate possibles depuis le téléphone.
  */
 #include <stdio.h>
 #include <string.h>
@@ -28,6 +31,9 @@
 extern RNG_HandleTypeDef hrng;
 
 static uint8_t s_ip[4];
+static TaskHandle_t s_tache = NULL;                    /* tâche « pyro » (NULL tant que pas lancée) */
+static volatile uint32_t s_periode_ms = PYRO_PERIOD_MS; /* période d'envoi, réglable en BLE */
+static volatile int s_dernier_code = 0;                 /* dernier code HTTP (ou < 0 si erreur réseau) */
 
 static void leds(int ok)
 {
@@ -165,7 +171,7 @@ static void pyro_task(void *arg)
   char statut[24], criticite[12];
 
   LogInfo("[pyro] envoi Wi-Fi vers http://%s:%d/api/measures toutes les %u ms\n",
-          PYRO_SERVER_IP, PYRO_SERVER_PORT, (unsigned)PYRO_PERIOD_MS);
+          PYRO_SERVER_IP, PYRO_SERVER_PORT, (unsigned)s_periode_ms);
   for (;;)
   {
     if (!wifi_pret())
@@ -190,17 +196,30 @@ static void pyro_task(void *arg)
         LogError("[pyro] seq=%lu -> echec reseau (%d) : serveur %s:%d joignable ? pare-feu ?\n",
                  (unsigned long)seq, code, PYRO_SERVER_IP, PYRO_SERVER_PORT);
       }
+      s_dernier_code = code;
       leds(code == 201 || code == 200);
       seq++;
     }
-    vTaskDelay(pdMS_TO_TICKS(PYRO_PERIOD_MS));
+    /* Attend la période, ou moins si pyro_wifi_mesurer_maintenant() nous réveille */
+    (void)ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(s_periode_ms));
   }
 }
 
 void pyro_wifi_start(void)
 {
-  if (xTaskCreate(pyro_task, "pyro", PYRO_TASK_STACK >> 2U, NULL, PYRO_TASK_PRIO, NULL) != pdPASS)
+  if (s_tache != NULL) return;                  /* déjà lancée : on ne crée pas une 2e tâche */
+  if (xTaskCreate(pyro_task, "pyro", PYRO_TASK_STACK >> 2U, NULL, PYRO_TASK_PRIO, &s_tache) != pdPASS)
   {
+    s_tache = NULL;
     LogError("[pyro] creation de la tache impossible\n");
   }
+}
+
+void pyro_wifi_set_periode(uint32_t ms)  { s_periode_ms = ms; }
+uint32_t pyro_wifi_get_periode(void)     { return s_periode_ms; }
+int pyro_wifi_dernier_code(void)         { return s_dernier_code; }
+
+void pyro_wifi_mesurer_maintenant(void)
+{
+  if (s_tache != NULL) xTaskNotifyGive(s_tache);   /* réveille la tâche avant la fin de la période */
 }
